@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 스마트 프롬프터 (Secure)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { background-color: #020617; color: white; overflow: hidden; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .highlight-word { transition: all 0.3s ease; }
+        .active-word { color: white; background-color: #2563eb; font-weight: bold; transform: scale(1.1); box-shadow: 0 0 20px rgba(37,99,235,0.6); border-radius: 4px; padding: 0 4px; }
+        .past-word { color: #1e293b; }
+        .future-word { color: #475569; }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between px-6 py-4 bg-slate-900 border-b border-slate-800 z-30">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 p-2 rounded-lg"><i data-lucide="move-vertical" class="w-5 h-5"></i></div>
+            <div>
+                <h1 class="text-lg font-bold leading-none">AI Smart Prompter</h1>
+                <p id="auth-status" class="text-[10px] text-slate-500 font-mono mt-1 tracking-widest uppercase">Initializing...</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <button id="btn-reset-key" class="text-[10px] text-slate-500 hover:text-red-400 underline uppercase tracking-tighter">API 키 재설정</button>
+            <button id="btn-show-list" class="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 text-sm">
+                <i data-lucide="folder-open" class="w-4 h-4"></i><span class="hidden sm:inline">내 대본</span>
+            </button>
+            <div class="flex items-center gap-2 bg-slate-800 rounded-full px-4 py-1.5">
+                <i data-lucide="type" class="w-4 h-4 text-slate-500"></i>
+                <input type="range" id="font-size-slider" min="20" max="80" value="32" class="w-16 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-area" class="flex-1 relative flex flex-col min-h-0 overflow-hidden">
+        
+        <!-- Editor View -->
+        <div id="editor-view" class="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full gap-4 overflow-y-auto">
+            <div class="flex flex-col sm:flex-row gap-4 items-end">
+                <div class="flex-1 w-full">
+                    <label class="text-xs font-bold text-slate-500 uppercase mb-2 block">대본 제목</label>
+                    <input type="text" id="script-title" value="제목 없는 대본" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-600 outline-none">
+                </div>
+                <button id="btn-save" class="flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold transition-all border border-slate-700">
+                    <i data-lucide="save" class="w-4 h-4"></i> 저장
+                </button>
+            </div>
+
+            <div class="flex gap-2 py-2 flex-wrap">
+                <button id="btn-ai-polish" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg text-sm font-bold hover:opacity-90 transition-all">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i> ✨ AI 대본 다듬기
+                </button>
+                <button id="btn-ai-summarize" class="flex items-center gap-2 px-4 py-2 bg-slate-800 rounded-lg text-sm font-bold hover:bg-slate-700 transition-all">
+                    <i data-lucide="file-text" class="w-4 h-4"></i> ✨ 핵심 요약
+                </button>
+                <div id="ai-loading" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500 ml-2 self-center"></div>
+            </div>
+
+            <div id="ai-summary-box" class="hidden bg-blue-600/10 border border-blue-600/30 rounded-xl p-4 flex gap-3">
+                <i data-lucide="lightbulb" class="text-blue-500 shrink-0 w-5 h-5"></i>
+                <div>
+                    <h4 class="text-xs font-black text-blue-500 uppercase mb-1">AI 요약</h4>
+                    <p id="ai-summary-text" class="text-sm text-slate-200"></p>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col min-h-[300px]">
+                <label class="text-xs font-bold text-slate-500 uppercase mb-2 block">내용 입력</label>
+                <textarea id="script-content" class="flex-1 w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-xl leading-relaxed focus:ring-2 focus:ring-blue-600 outline-none resize-none shadow-inner" placeholder="여기에 대본을 작성하세요..."></textarea>
+            </div>
+            
+            <div class="flex justify-center pb-6">
+                <button id="btn-start" class="px-12 py-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-xl rounded-2xl shadow-[0_0_30px_rgba(37,99,235,0.4)] transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3">
+                    <i data-lucide="play" class="w-6 h-6 fill-current"></i> 프롬프터 시작
+                </button>
+            </div>
+        </div>
+
+        <!-- Prompter View -->
+        <div id="prompter-view" class="hidden absolute inset-0 bg-black z-10 flex flex-col">
+            <div id="ai-tips-overlay" class="hidden absolute top-6 left-1/2 -translate-x-1/2 z-20 w-full max-w-lg px-4">
+                <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-2xl">
+                    <h4 class="text-[10px] font-black text-blue-500 uppercase mb-2 text-center tracking-widest flex items-center justify-center gap-2">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i> AI Speech Tips
+                    </h4>
+                    <p id="ai-tips-text" class="text-xs text-slate-300 italic text-center"></p>
+                </div>
+            </div>
+            
+            <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-black via-black/80 to-transparent z-10 pointer-events-none"></div>
+            <div class="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black via-black/80 to-transparent z-10 pointer-events-none"></div>
+            <div class="absolute top-1/2 -translate-y-1/2 inset-x-0 h-24 border-y border-blue-500/20 bg-blue-500/5 z-0 pointer-events-none"></div>
+
+            <div id="prompter-container" class="flex-1 overflow-y-auto px-8 md:px-32 py-[45vh] scroll-smooth no-scrollbar">
+                <div id="words-wrapper" class="flex flex-wrap gap-x-4 gap-y-6 max-w-5xl mx-auto justify-center"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer Controls (Prompter Only) -->
+    <footer id="footer-controls" class="hidden bg-slate-900 border-t border-slate-800 p-6 z-30 flex justify-center">
+        <div class="flex items-center gap-8 bg-slate-800 px-8 py-4 rounded-3xl shadow-2xl border border-slate-700">
+            <button id="btn-mic" class="w-14 h-14 rounded-full flex items-center justify-center transition-all bg-blue-600 shadow-lg">
+                <i data-lucide="mic" id="mic-icon"></i>
+            </button>
+            <div class="h-10 w-[1px] bg-slate-700"></div>
+            <button id="btn-exit" class="text-slate-400 hover:text-white transition-colors flex flex-col items-center">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                <span class="text-[10px] mt-1 font-bold uppercase tracking-tighter">Exit</span>
+            </button>
+            <div class="h-10 w-[1px] bg-slate-700"></div>
+            <div class="flex flex-col items-end min-w-[80px]">
+                <span class="text-[10px] font-black text-blue-500 uppercase tracking-tighter">Progress</span>
+                <span id="progress-text" class="text-xl font-mono font-bold leading-none">0%</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Saved List Drawer -->
+    <div id="drawer-overlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex justify-end">
+        <div class="w-full max-w-md bg-slate-900 h-full shadow-2xl p-6 border-l border-slate-800 overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold flex items-center gap-2"><i data-lucide="folder-open" class="text-blue-500"></i> 저장된 대본</h2>
+                <button id="btn-close-drawer" class="p-2 hover:bg-slate-800 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="saved-list-container" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Firebase & Custom Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        // Firebase Configuration (환경 변수 제공값 사용)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBNoR5AegyFhB-f_mj_XGDo9-jnjPBeuFI",
+            authDomain: "ai-prompt-3d55b.firebaseapp.com",
+            projectId: "ai-prompt-3d55b",
+            storageBucket: "ai-prompt-3d55b.firebasestorage.app",
+            messagingSenderId: "361231917180",
+            appId: "1:361231917180:web:24ea26410e2918de9829f9",
+            measurementId: "G-G1B3VT8JX5"
+};
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = "secure-ai-prompter-v1";
+
+        // Global State
+        let currentUser = null;
+        let isListening = false;
+        let currentWordIndex = -1;
+        let words = [];
+        let recognition = null;
+        let fontSize = 32;
+
+        // --- 보안 3번 방식: API 키 관리 로직 ---
+        const KEY_STORAGE_NAME = 'MY_PROMPTER_GEMINI_KEY';
+        let apiKey = localStorage.getItem(KEY_STORAGE_NAME);
+
+        async function getValidApiKey() {
+            if (!apiKey) {
+                const input = prompt("AI 기능을 사용하려면 Gemini API 키가 필요합니다.\n입력하신 키는 본인의 브라우저에만 안전하게 저장됩니다.");
+                if (input && input.trim()) {
+                    apiKey = input.trim();
+                    localStorage.setItem(KEY_STORAGE_NAME, apiKey);
+                }
+            }
+            return apiKey;
+        }
+
+        document.getElementById('btn-reset-key').onclick = () => {
+            if (confirm("저장된 API 키를 삭제하고 다시 설정하시겠습니까?")) {
+                localStorage.removeItem(KEY_STORAGE_NAME);
+                apiKey = null;
+                alert("키가 삭제되었습니다. AI 기능을 사용할 때 다시 입력창이 뜹니다.");
+            }
+        };
+        // ---------------------------------------
+
+        lucide.createIcons();
+
+        // UI Elements
+        const authStatus = document.getElementById('auth-status');
+        const scriptTitle = document.getElementById('script-title');
+        const scriptContent = document.getElementById('script-content');
+        const editorView = document.getElementById('editor-view');
+        const prompterView = document.getElementById('prompter-view');
+        const prompterContainer = document.getElementById('prompter-container');
+        const wordsWrapper = document.getElementById('words-wrapper');
+        const footerControls = document.getElementById('footer-controls');
+        const progressText = document.getElementById('progress-text');
+        const btnMic = document.getElementById('btn-mic');
+        const micIcon = document.getElementById('mic-icon');
+        const drawerOverlay = document.getElementById('drawer-overlay');
+        const savedListContainer = document.getElementById('saved-list-container');
+        const fontSizeSlider = document.getElementById('font-size-slider');
+        const aiLoading = document.getElementById('ai-loading');
+        const aiSummaryBox = document.getElementById('ai-summary-box');
+        const aiSummaryText = document.getElementById('ai-summary-text');
+        const aiTipsOverlay = document.getElementById('ai-tips-overlay');
+        const aiTipsText = document.getElementById('ai-tips-text');
+
+        // (1) Auth & Firestore
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                authStatus.textContent = `CONNECTED: ${user.uid.substring(0, 6)}`;
+                loadSavedScripts();
+            } else {
+                signInAnonymously(auth);
+            }
+        });
+
+        function loadSavedScripts() {
+            if (!currentUser) return;
+            const path = `artifacts/${appId}/users/${currentUser.uid}/scripts`;
+            onSnapshot(collection(db, path), (snapshot) => {
+                savedListContainer.innerHTML = '';
+                snapshot.docs.forEach(docSnap => {
+                    const data = docSnap.data();
+                    const item = document.createElement('div');
+                    item.className = 'group relative bg-slate-800 p-4 rounded-xl border border-slate-700 hover:border-blue-500 cursor-pointer transition-all';
+                    item.innerHTML = `
+                        <div>
+                            <h3 class="font-bold truncate pr-8">${data.title || '제목 없음'}</h3>
+                            <p class="text-[10px] text-slate-500 mt-1">${data.updatedAt ? new Date(data.updatedAt.toDate()).toLocaleString() : '저장 중...'}</p>
+                        </div>
+                        <button class="btn-delete absolute top-4 right-4 text-slate-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all" data-id="${docSnap.id}">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    `;
+                    item.onclick = (e) => {
+                        if (e.target.closest('.btn-delete')) return;
+                        scriptTitle.value = data.title;
+                        scriptContent.value = data.content;
+                        drawerOverlay.classList.add('hidden');
+                        aiSummaryBox.classList.add('hidden');
+                        lucide.createIcons();
+                    };
+                    item.querySelector('.btn-delete').onclick = async (e) => {
+                        e.stopPropagation();
+                        await deleteDoc(doc(db, path, docSnap.id));
+                    };
+                    savedListContainer.appendChild(item);
+                });
+                lucide.createIcons();
+            });
+        }
+
+        document.getElementById('btn-save').onclick = async () => {
+            if (!currentUser || !scriptContent.value.trim()) return;
+            const title = scriptTitle.value.trim() || "제목 없는 대본";
+            const id = title.replace(/\s+/g, '-').toLowerCase() || Date.now().toString();
+            const path = `artifacts/${appId}/users/${currentUser.uid}/scripts`;
+            await setDoc(doc(db, path, id), {
+                title: title,
+                content: scriptContent.value,
+                updatedAt: serverTimestamp()
+            });
+            alert("대본이 안전하게 저장되었습니다.");
+        };
+
+        // (2) Gemini API
+        async function callGemini(prompt, systemInstruction = "") {
+            const currentKey = await getValidApiKey();
+            if (!currentKey) return null;
+
+            aiLoading.classList.remove('hidden');
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${currentKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: systemInstruction }] }
+                    })
+                });
+
+                if (!response.ok) {
+                    if (response.status === 400) {
+                        alert("API 키가 잘못되었습니다. 키를 재설정해 주세요.");
+                        localStorage.removeItem(KEY_STORAGE_NAME);
+                        apiKey = null;
+                    }
+                    throw new Error("API 호출 실패");
+                }
+
+                const result = await response.json();
+                aiLoading.classList.add('hidden');
+                return result.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            } catch (e) {
+                aiLoading.classList.add('hidden');
+                console.error(e);
+                return null;
+            }
+        }
+
+        document.getElementById('btn-ai-polish').onclick = async () => {
+            const result = await callGemini(`다음 대본을 문맥에 맞게 더 세련된 구어체로 다듬어줘: ${scriptContent.value}`, "전문 스피치 라이터로서 자연스러운 말투로 변환해줘.");
+            if (result) scriptContent.value = result;
+        };
+
+        document.getElementById('btn-ai-summarize').onclick = async () => {
+            const result = await callGemini(`다음 내용을 핵심 위주로 2문장으로 요약해줘: ${scriptContent.value}`, "요약 전문가야.");
+            if (result) {
+                aiSummaryText.textContent = result;
+                aiSummaryBox.classList.remove('hidden');
+            }
+        };
+
+        // (3) Prompter Logic
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'ko-KR';
+
+            recognition.onresult = (event) => {
+                let heardText = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    heardText += event.results[i][0].transcript;
+                }
+                matchScript(heardText.trim());
+            };
+        }
+
+        function matchScript(heard) {
+            const heardWords = heard.split(/\s+/).slice(-3);
+            const searchRange = 15;
+            const startIndex = Math.max(0, currentWordIndex);
+            let bestIndex = currentWordIndex;
+
+            for (let i = startIndex; i < Math.min(startIndex + searchRange, words.length); i++) {
+                for (const h of heardWords) {
+                    if (words[i].includes(h) || h.includes(words[i])) {
+                        bestIndex = i;
+                    }
+                }
+            }
+
+            if (bestIndex !== currentWordIndex) {
+                currentWordIndex = bestIndex;
+                updatePrompterUI();
+            }
+        }
+
+        function updatePrompterUI() {
+            const wordNodes = wordsWrapper.querySelectorAll('.highlight-word');
+            wordNodes.forEach((node, idx) => {
+                node.className = 'highlight-word transition-all duration-300 rounded-md px-1';
+                if (idx === currentWordIndex) {
+                    node.classList.add('active-word');
+                    const containerRect = prompterContainer.getBoundingClientRect();
+                    const nodeRect = node.getBoundingClientRect();
+                    const offset = nodeRect.top - containerRect.top - (containerRect.height / 3);
+                    prompterContainer.scrollBy({ top: offset, behavior: 'smooth' });
+                } else if (idx < currentWordIndex) {
+                    node.classList.add('past-word');
+                } else {
+                    node.classList.add('future-word');
+                }
+            });
+            progressText.textContent = `${Math.round(((currentWordIndex + 1) / words.length) * 100)}%`;
+        }
+
+        document.getElementById('btn-start').onclick = async () => {
+            if (!scriptContent.value.trim()) return;
+            words = scriptContent.value.trim().split(/\s+/);
+            wordsWrapper.innerHTML = '';
+            words.forEach((w, i) => {
+                const span = document.createElement('span');
+                span.textContent = w;
+                span.className = 'highlight-word future-word transition-all duration-300 rounded-md px-1';
+                span.style.fontSize = `${fontSize}px`;
+                wordsWrapper.appendChild(span);
+            });
+
+            editorView.classList.add('hidden');
+            prompterView.classList.remove('hidden');
+            footerControls.classList.remove('hidden');
+            
+            isListening = true;
+            recognition?.start();
+            micIcon.setAttribute('data-lucide', 'mic-off');
+            lucide.createIcons();
+
+            // AI Tips (비동기)
+            callGemini(`이 대본을 읽을 때 주의할 점이나 팁을 한 문장으로 조언해줘: ${scriptContent.value}`, "친절한 스피치 코치야.").then(tips => {
+                if (tips) {
+                    aiTipsText.textContent = tips;
+                    aiTipsOverlay.classList.remove('hidden');
+                }
+            });
+        };
+
+        document.getElementById('btn-exit').onclick = () => {
+            isListening = false;
+            recognition?.stop();
+            prompterView.classList.add('hidden');
+            footerControls.classList.add('hidden');
+            editorView.classList.remove('hidden');
+            currentWordIndex = -1;
+            prompterContainer.scrollTop = 0;
+            aiTipsOverlay.classList.add('hidden');
+        };
+
+        btnMic.onclick = () => {
+            isListening = !isListening;
+            if (isListening) {
+                try { recognition?.start(); } catch(e) {}
+                btnMic.classList.replace('bg-slate-700', 'bg-blue-600');
+                micIcon.setAttribute('data-lucide', 'mic-off');
+            } else {
+                recognition?.stop();
+                btnMic.classList.replace('bg-blue-600', 'bg-slate-700');
+                micIcon.setAttribute('data-lucide', 'mic');
+            }
+            lucide.createIcons();
+        };
+
+        fontSizeSlider.oninput = (e) => {
+            fontSize = e.target.value;
+            wordsWrapper.querySelectorAll('span').forEach(s => s.style.fontSize = `${fontSize}px`);
+        };
+
+        document.getElementById('btn-show-list').onclick = () => drawerOverlay.classList.remove('hidden');
+        document.getElementById('btn-close-drawer').onclick = () => drawerOverlay.classList.add('hidden');
+    </script>
+</body>
