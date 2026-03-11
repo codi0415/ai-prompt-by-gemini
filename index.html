@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI 스마트 프롬프터 (Secure)</title>
+    <title>AI 스마트 프롬프터 (Debug Mode)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
@@ -28,7 +28,7 @@
             </div>
         </div>
         <div class="flex items-center gap-4">
-            <button id="btn-reset-key" class="text-[10px] text-slate-500 hover:text-red-400 underline uppercase tracking-tighter">API 키 재설정</button>
+            <button id="btn-reset-key" class="text-[10px] text-slate-500 hover:text-red-400 underline uppercase tracking-tighter">API 키 초기화</button>
             <button id="btn-show-list" class="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 text-sm">
                 <i data-lucide="folder-open" class="w-4 h-4"></i><span class="hidden sm:inline">내 대본</span>
             </button>
@@ -41,8 +41,6 @@
 
     <!-- Main Content -->
     <main id="main-area" class="flex-1 relative flex flex-col min-h-0 overflow-hidden">
-        
-        <!-- Editor View -->
         <div id="editor-view" class="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full gap-4 overflow-y-auto">
             <div class="flex flex-col sm:flex-row gap-4 items-end">
                 <div class="flex-1 w-full">
@@ -84,7 +82,6 @@
             </div>
         </div>
 
-        <!-- Prompter View -->
         <div id="prompter-view" class="hidden absolute inset-0 bg-black z-10 flex flex-col">
             <div id="ai-tips-overlay" class="hidden absolute top-6 left-1/2 -translate-x-1/2 z-20 w-full max-w-lg px-4">
                 <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700 rounded-2xl p-4 shadow-2xl">
@@ -94,21 +91,15 @@
                     <p id="ai-tips-text" class="text-xs text-slate-300 italic text-center"></p>
                 </div>
             </div>
-            
-            <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-black via-black/80 to-transparent z-10 pointer-events-none"></div>
-            <div class="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black via-black/80 to-transparent z-10 pointer-events-none"></div>
-            <div class="absolute top-1/2 -translate-y-1/2 inset-x-0 h-24 border-y border-blue-500/20 bg-blue-500/5 z-0 pointer-events-none"></div>
-
             <div id="prompter-container" class="flex-1 overflow-y-auto px-8 md:px-32 py-[45vh] scroll-smooth no-scrollbar">
                 <div id="words-wrapper" class="flex flex-wrap gap-x-4 gap-y-6 max-w-5xl mx-auto justify-center"></div>
             </div>
         </div>
     </main>
 
-    <!-- Footer Controls (Prompter Only) -->
     <footer id="footer-controls" class="hidden bg-slate-900 border-t border-slate-800 p-6 z-30 flex justify-center">
         <div class="flex items-center gap-8 bg-slate-800 px-8 py-4 rounded-3xl shadow-2xl border border-slate-700">
-            <button id="btn-mic" class="w-14 h-14 rounded-full flex items-center justify-center transition-all bg-blue-600 shadow-lg">
+            <button id="btn-mic" class="w-14 h-14 rounded-full flex items-center justify-center transition-all bg-blue-600">
                 <i data-lucide="mic" id="mic-icon"></i>
             </button>
             <div class="h-10 w-[1px] bg-slate-700"></div>
@@ -124,7 +115,6 @@
         </div>
     </footer>
 
-    <!-- Saved List Drawer -->
     <div id="drawer-overlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex justify-end">
         <div class="w-full max-w-md bg-slate-900 h-full shadow-2xl p-6 border-l border-slate-800 overflow-y-auto">
             <div class="flex justify-between items-center mb-6">
@@ -135,13 +125,11 @@
         </div>
     </div>
 
-    <!-- Firebase & Custom Script -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-        // Firebase Configuration (환경 변수 제공값 사용)
         const firebaseConfig = {
             apiKey: "AIzaSyBNoR5AegyFhB-f_mj_XGDo9-jnjPBeuFI",
             authDomain: "ai-prompt-3d55b.firebaseapp.com",
@@ -150,13 +138,12 @@
             messagingSenderId: "361231917180",
             appId: "1:361231917180:web:24ea26410e2918de9829f9",
             measurementId: "G-G1B3VT8JX5"
-};
+        };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         const appId = "secure-ai-prompter-v1";
 
-        // Global State
         let currentUser = null;
         let isListening = false;
         let currentWordIndex = -1;
@@ -164,13 +151,12 @@
         let recognition = null;
         let fontSize = 32;
 
-        // --- 보안 3번 방식: API 키 관리 로직 ---
         const KEY_STORAGE_NAME = 'MY_PROMPTER_GEMINI_KEY';
         let apiKey = localStorage.getItem(KEY_STORAGE_NAME);
 
         async function getValidApiKey() {
             if (!apiKey) {
-                const input = prompt("AI 기능을 사용하려면 Gemini API 키가 필요합니다.\n입력하신 키는 본인의 브라우저에만 안전하게 저장됩니다.");
+                const input = prompt("Gemini API 키를 입력해주세요. (API 키는 Google AI Studio에서 발급받을 수 있습니다)");
                 if (input && input.trim()) {
                     apiKey = input.trim();
                     localStorage.setItem(KEY_STORAGE_NAME, apiKey);
@@ -180,17 +166,13 @@
         }
 
         document.getElementById('btn-reset-key').onclick = () => {
-            if (confirm("저장된 API 키를 삭제하고 다시 설정하시겠습니까?")) {
-                localStorage.removeItem(KEY_STORAGE_NAME);
-                apiKey = null;
-                alert("키가 삭제되었습니다. AI 기능을 사용할 때 다시 입력창이 뜹니다.");
-            }
+            localStorage.removeItem(KEY_STORAGE_NAME);
+            apiKey = null;
+            alert("키가 초기화되었습니다. 다음 요청 시 다시 입력창이 뜹니다.");
         };
-        // ---------------------------------------
 
         lucide.createIcons();
 
-        // UI Elements
         const authStatus = document.getElementById('auth-status');
         const scriptTitle = document.getElementById('script-title');
         const scriptContent = document.getElementById('script-content');
@@ -211,7 +193,6 @@
         const aiTipsOverlay = document.getElementById('ai-tips-overlay');
         const aiTipsText = document.getElementById('ai-tips-text');
 
-        // (1) Auth & Firestore
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
             if (user) {
@@ -231,22 +212,13 @@
                     const data = docSnap.data();
                     const item = document.createElement('div');
                     item.className = 'group relative bg-slate-800 p-4 rounded-xl border border-slate-700 hover:border-blue-500 cursor-pointer transition-all';
-                    item.innerHTML = `
-                        <div>
-                            <h3 class="font-bold truncate pr-8">${data.title || '제목 없음'}</h3>
-                            <p class="text-[10px] text-slate-500 mt-1">${data.updatedAt ? new Date(data.updatedAt.toDate()).toLocaleString() : '저장 중...'}</p>
-                        </div>
-                        <button class="btn-delete absolute top-4 right-4 text-slate-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all" data-id="${docSnap.id}">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    `;
+                    item.innerHTML = `<div><h3 class="font-bold truncate pr-8">${data.title || '제목 없음'}</h3></div><button class="btn-delete absolute top-4 right-4 text-slate-600 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`;
                     item.onclick = (e) => {
                         if (e.target.closest('.btn-delete')) return;
                         scriptTitle.value = data.title;
                         scriptContent.value = data.content;
                         drawerOverlay.classList.add('hidden');
                         aiSummaryBox.classList.add('hidden');
-                        lucide.createIcons();
                     };
                     item.querySelector('.btn-delete').onclick = async (e) => {
                         e.stopPropagation();
@@ -258,80 +230,67 @@
             });
         }
 
-        document.getElementById('btn-save').onclick = async () => {
-            if (!currentUser || !scriptContent.value.trim()) return;
-            const title = scriptTitle.value.trim() || "제목 없는 대본";
-            const id = title.replace(/\s+/g, '-').toLowerCase() || Date.now().toString();
-            const path = `artifacts/${appId}/users/${currentUser.uid}/scripts`;
-            await setDoc(doc(db, path, id), {
-                title: title,
-                content: scriptContent.value,
-                updatedAt: serverTimestamp()
-            });
-            alert("대본이 안전하게 저장되었습니다.");
-        };
-
-        // (2) Gemini API
-        async function callGemini(prompt, systemInstruction = "") {
+        async function callGemini(promptText, systemInstruction = "") {
             const currentKey = await getValidApiKey();
             if (!currentKey) return null;
 
             aiLoading.classList.remove('hidden');
             try {
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${currentKey}`, {
+                // 모델명을 gemini-1.5-flash로 변경 (가장 널리 사용되는 안정적인 모델)
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${currentKey}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
+                        contents: [{ parts: [{ text: promptText }] }],
                         systemInstruction: { parts: [{ text: systemInstruction }] }
                     })
                 });
 
+                const result = await response.json();
+                
                 if (!response.ok) {
+                    const errorMsg = result.error?.message || "알 수 없는 오류";
+                    console.error("Gemini Error:", result);
+                    alert("API 오류: " + errorMsg + "\n키가 잘못되었거나 모델명이 지원되지 않을 수 있습니다.");
                     if (response.status === 400) {
-                        alert("API 키가 잘못되었습니다. 키를 재설정해 주세요.");
                         localStorage.removeItem(KEY_STORAGE_NAME);
                         apiKey = null;
                     }
-                    throw new Error("API 호출 실패");
+                    return null;
                 }
 
-                const result = await response.json();
                 aiLoading.classList.add('hidden');
                 return result.candidates?.[0]?.content?.parts?.[0]?.text || "";
             } catch (e) {
                 aiLoading.classList.add('hidden');
-                console.error(e);
+                console.error("Fetch Error:", e);
+                alert("네트워크 오류가 발생했습니다.");
                 return null;
             }
         }
 
         document.getElementById('btn-ai-polish').onclick = async () => {
-            const result = await callGemini(`다음 대본을 문맥에 맞게 더 세련된 구어체로 다듬어줘: ${scriptContent.value}`, "전문 스피치 라이터로서 자연스러운 말투로 변환해줘.");
+            const result = await callGemini(`다음 대본을 문맥에 맞게 세련된 구어체로 다듬어줘: ${scriptContent.value}`, "당신은 전문 스피치 작가입니다.");
             if (result) scriptContent.value = result;
         };
 
         document.getElementById('btn-ai-summarize').onclick = async () => {
-            const result = await callGemini(`다음 내용을 핵심 위주로 2문장으로 요약해줘: ${scriptContent.value}`, "요약 전문가야.");
+            const result = await callGemini(`다음 내용을 2문장으로 요약해줘: ${scriptContent.value}`, "요약 전문가입니다.");
             if (result) {
                 aiSummaryText.textContent = result;
                 aiSummaryBox.classList.remove('hidden');
             }
         };
 
-        // (3) Prompter Logic
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (SpeechRecognition) {
             recognition = new SpeechRecognition();
             recognition.continuous = true;
             recognition.interimResults = true;
             recognition.lang = 'ko-KR';
-
             recognition.onresult = (event) => {
                 let heardText = '';
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    heardText += event.results[i][0].transcript;
-                }
+                for (let i = event.resultIndex; i < event.results.length; ++i) heardText += event.results[i][0].transcript;
                 matchScript(heardText.trim());
             };
         }
@@ -341,15 +300,11 @@
             const searchRange = 15;
             const startIndex = Math.max(0, currentWordIndex);
             let bestIndex = currentWordIndex;
-
             for (let i = startIndex; i < Math.min(startIndex + searchRange, words.length); i++) {
                 for (const h of heardWords) {
-                    if (words[i].includes(h) || h.includes(words[i])) {
-                        bestIndex = i;
-                    }
+                    if (words[i].includes(h) || h.includes(words[i])) bestIndex = i;
                 }
             }
-
             if (bestIndex !== currentWordIndex) {
                 currentWordIndex = bestIndex;
                 updatePrompterUI();
@@ -366,11 +321,8 @@
                     const nodeRect = node.getBoundingClientRect();
                     const offset = nodeRect.top - containerRect.top - (containerRect.height / 3);
                     prompterContainer.scrollBy({ top: offset, behavior: 'smooth' });
-                } else if (idx < currentWordIndex) {
-                    node.classList.add('past-word');
-                } else {
-                    node.classList.add('future-word');
-                }
+                } else if (idx < currentWordIndex) node.classList.add('past-word');
+                else node.classList.add('future-word');
             });
             progressText.textContent = `${Math.round(((currentWordIndex + 1) / words.length) * 100)}%`;
         }
@@ -379,25 +331,19 @@
             if (!scriptContent.value.trim()) return;
             words = scriptContent.value.trim().split(/\s+/);
             wordsWrapper.innerHTML = '';
-            words.forEach((w, i) => {
+            words.forEach((w) => {
                 const span = document.createElement('span');
                 span.textContent = w;
                 span.className = 'highlight-word future-word transition-all duration-300 rounded-md px-1';
                 span.style.fontSize = `${fontSize}px`;
                 wordsWrapper.appendChild(span);
             });
-
             editorView.classList.add('hidden');
             prompterView.classList.remove('hidden');
             footerControls.classList.remove('hidden');
-            
             isListening = true;
-            recognition?.start();
-            micIcon.setAttribute('data-lucide', 'mic-off');
-            lucide.createIcons();
-
-            // AI Tips (비동기)
-            callGemini(`이 대본을 읽을 때 주의할 점이나 팁을 한 문장으로 조언해줘: ${scriptContent.value}`, "친절한 스피치 코치야.").then(tips => {
+            try { recognition?.start(); } catch(e) {}
+            callGemini(`이 대본 스피치 팁을 한 줄만 알려줘: ${scriptContent.value}`, "스피치 코치입니다.").then(tips => {
                 if (tips) {
                     aiTipsText.textContent = tips;
                     aiTipsOverlay.classList.remove('hidden');
@@ -437,5 +383,14 @@
 
         document.getElementById('btn-show-list').onclick = () => drawerOverlay.classList.remove('hidden');
         document.getElementById('btn-close-drawer').onclick = () => drawerOverlay.classList.add('hidden');
+        document.getElementById('btn-save').onclick = async () => {
+            if (!currentUser || !scriptContent.value.trim()) return;
+            const title = scriptTitle.value.trim() || "제목 없는 대본";
+            const id = title.replace(/\s+/g, '-').toLowerCase() || Date.now().toString();
+            const path = `artifacts/${appId}/users/${currentUser.uid}/scripts`;
+            await setDoc(doc(db, path, id), { title: title, content: scriptContent.value, updatedAt: serverTimestamp() });
+            alert("저장되었습니다.");
+        };
     </script>
 </body>
+</html>
